@@ -4,7 +4,9 @@ A single-player 3D browser game set in a fictional, compact version of Khyber Pa
 
 ## Play
 
-Open the standalone HTML build in a browser with WebGL 2 and hardware acceleration. The file includes the game, artwork, fonts and audio generation. It runs offline. Use a static web server for devices that open downloaded HTML in a document viewer.
+**[Play Raahi on GitHub Pages](https://hassanraza-ai.github.io/not_gta6/)**
+
+Use a browser with WebGL 2 and hardware acceleration. For offline play, open the standalone HTML build. The file includes the game, artwork, fonts and audio generation.
 
 Choose an outfit in **Wardrobe** and select **Start journey**. Explore freely or take the first delivery. Press **F** to collect kahwa leaves, **E** to enter the rickshaw and **W** to head north. Cross the bridge and brake in the gold circle at Charsadda. Press **F** to collect Rs 350. Six deliveries form a repeating circuit. The game saves completed deliveries, rupees and outfit selection in browser storage when available.
 
