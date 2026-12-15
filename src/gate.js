@@ -18,7 +18,7 @@ function sign(text, english) {
 }
 
 // A gateway inspired by Bab-e-Khyber, at the end of the bazaar road.
-export function gate(scene, assets, block) {
+export function gate(scene, block) {
   const b = new Batch()
   const z = -121
   const masonry = canvasTexture(512, 512, (ctx) => {
@@ -49,8 +49,6 @@ export function gate(scene, assets, block) {
     }
     for (const y of [0.44, 10.48, 13.9]) b.box(sand, x, y, z, 6.46, 0.39, 5.53)
     for (let i = -2; i <= 2; i++) b.box(stone, x + 1.27 * i, 14.62, z, 0.788, 1.05, 5.12)
-    b.cyl(0x846339, x, 16, z, 0.064, 4.55)
-    b.plane(assets.flag, x + 1.28, 17.46, z, 2.6, 1.73)
     b.plane(plaque, 0, 11.47, z + side * 1.77, 6, 1.5, [0, side < 0 ? pi : 0])
   }
   for (let i = 0; i < 40; i++) {

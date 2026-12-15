@@ -77,7 +77,7 @@ async function play() {
   if (loading || playing) return
   loading = true
   try {
-    sound.start()
+    const audioReady = sound.start().catch((error) => console.warn('Sound unavailable', error))
     if (!game) {
       status('Loading Khyber Pakhtunkhwa…')
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -85,6 +85,7 @@ async function play() {
       game = await createGame(renderer, input, sound, outfit)
       game.frame(0)
     }
+    await audioReady
     status()
     setPlaying(true)
   } catch (error) {

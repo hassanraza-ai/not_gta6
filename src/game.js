@@ -1,5 +1,8 @@
+import { tyreEffects } from './tyres.js'
+import { Drivetrain, intersects } from './driving.js'
+import { streetLife } from './streets.js'
 import * as T from 'three'
-import { Batch, random, pick, pi, sides, clamp } from './geometry.js'
+import { Batch, pi, clamp } from './geometry.js'
 import { createWorld, paved } from './world.js'
 import { textures, atmosphere } from './textures.js'
 import { person, stride } from './people.js'
@@ -10,13 +13,14 @@ const $ = (id) => document.getElementById(id)
 const start = new T.Vector3(-5.12, 0, 8.14)
 const garage = [
   ['Rickshaw', 0x00655c, -3.72, 5.4, 0],
-  ['Car', 0xd4d1c0, 3.77, -27, pi],
+  ['Car', 0xc8d0d9, 3.92, -9, pi],
+  ['Pickup', 0x683831, 3.96, -29, pi],
   ['Rickshaw', 0xc04629, 69, 2, pi],
   ['Car', 0x1e5d74, -69, 68, 0],
   ['Rickshaw', 0xedaa23, 126, 111, 0],
-  ['Car', 0x862b22, -3.84, -242, 0],
+  ['Pickup', 0x862b22, -3.84, -242, 0],
   ['Rickshaw', 0x087566, -134, -254, 0],
-  ['Car', 0x778993, 264, -108, pi],
+  ['Pickup', 0x778993, 264, -108, pi],
   ['Rickshaw', 0x194277, -256, 47, pi],
   ['Car', 0x205948, -33, 264, pi / 2],
 ]
@@ -94,8 +98,9 @@ export async function createGame(renderer, input, sound, outfit) {
   const camera = new T.PerspectiveCamera(60, 1, 0.075, 890)
   const environment = atmosphere(scene, assets, compact)
   const world = createWorld(scene, assets, compact)
-  const vehicles = garage.map(([kind, color, x, z, yaw]) => {
-    const v = vehicle(kind, color, assets)
+  const tyres = tyreEffects(scene)
+  const vehicles = garage.map(([kind, color, x, z, yaw], number) => {
+    const v = vehicle(kind, color, assets, number)
     v.root.position.set(x, 0, z)
     v.root.rotation.y = yaw
     scene.add(v.root)
@@ -118,55 +123,10 @@ export async function createGame(renderer, input, sound, outfit) {
     const driver = car?.root.getObjectByName('driver')
     if (driver) {
       driver.removeFromParent()
-      seatDriver()
+      car.seatDriver(clothes.clone())
     }
   }
-  const pedestrians = []
-  function walker(index, x, z, range) {
-    const model = avatar(index)
-    const group = new T.Group()
-    group.add(model)
-    group.position.set(x, 0.028, z)
-    scene.add(group)
-    pedestrians.push({
-      group,
-      model,
-      base: z,
-      range,
-      pace: 0.9 + random() * 0.5,
-      phase: random() * 6,
-      dir: pick(sides),
-    })
-  }
-  for (const x of [0, -65, 65, -130, 130])
-    for (const side of sides) {
-      for (let j = 0; j < 10; j++)
-        walker(1 + Math.floor(random() * 7), x + side * (7.72 + random() * 0.26), j * 23 - 89, 8)
-    }
-  for (const x of [-130, 0, 130])
-    for (const side of sides) {
-      walker(pick([2, 4, 5]), x + side * 7.71, -246, 19)
-    }
-  walker(3, 7.56, 2, 5)
-  walker(4, -7.54, -4, 5)
-  const traffic = []
-  function lane(x, z, heading, length, speed) {
-    const kind = random() < 0.5 ? 'Car' : 'Rickshaw'
-    const v = vehicle(kind, pick([0xc69221, 0xb6c7cc, 0xf4e9d9, 0x9e2a1e, 0x177672]), assets)
-    if (kind === 'Rickshaw') seatDriver(v, avatar(4))
-    v.root.rotation.y = heading
-    v.root.position.set(x, 0, z)
-    scene.add(v.root)
-    traffic.push({ v, x, z, length, speed, progress: random() * length })
-  }
-  for (const x of [0, -130, 130, 260, -260])
-    for (const s of sides) {
-      for (let n = 0; n < 3; n++) lane(x - s * 2, s * 381, s === 1 ? 0 : pi, 762, 7 + random() * 5)
-    }
-  for (const z of [20, -42, 82, -215, 144])
-    for (const s of sides) {
-      lane(s * 381, z + s * 2, (s * pi) / 2, 762, 7 + random() * 4)
-    }
+  const life = streetLife(scene, assets, avatar, vehicles, world, compact)
   const drawMap = createMap(world, vehicles)
   const ring = new T.Mesh(
     new T.RingGeometry(1.21, 1.33, 44),
@@ -191,7 +151,8 @@ export async function createGame(renderer, input, sound, outfit) {
     time = 0,
     lastMap = -1
   let toastUntil = 0,
-    reverseDelay = 0,
+    driveState = null,
+    shake = 0,
     hitCooldown = 0
   const pos = start.clone()
   const current = () => stops[jobs % stops.length]
@@ -239,17 +200,8 @@ export async function createGame(renderer, input, sound, outfit) {
 
   function occupied(x, z, r, ignore) {
     if (world.solid(x, z, r)) return true
-    return vehicles.some((v) => {
-      if (v === ignore) return false
-      const dx = x - v.root.position.x,
-        dz = z - v.root.position.z
-      if (dx * dx + dz * dz > 16) return false
-      const yaw = v.root.rotation.y
-      return (
-        Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < r + v.radius &&
-        Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < r + v.extent + v.radius
-      )
-    })
+    if (vehicles.some((v) => v !== ignore && intersects(v, x, z, r))) return true
+    return life.occupied(x, z, r)
   }
 
   function clearVehicle(x, z, angle) {
@@ -258,24 +210,13 @@ export async function createGame(renderer, input, sound, outfit) {
         !occupied(x + s * Math.sin(angle) * car.extent, z + s * Math.cos(angle) * car.extent, car.radius, car),
     )
   }
-  function seatDriver(v = car, model = clothes) {
-    if (v?.kind !== 'Rickshaw') return
-    const driver = model.clone()
-    driver.rotation.z = 0
-    driver.name = 'driver'
-    driver.scale.multiplyScalar(0.865)
-    driver.position.set(0, 0.046, -0.145)
-    for (const s of sides) {
-      driver.getObjectByName('leg' + s).rotation.x = 0.56
-      driver.getObjectByName('arm' + s).rotation.x = 0.95
-    }
-    v.root.add(driver)
-  }
 
   function onFoot() {
     const driver = car?.root.getObjectByName('driver')
     if (driver) driver.removeFromParent()
+    if (car) car.roll(0)
     car = null
+    driveState = null
     hero.visible = true
     speed = 0
     $('speed').hidden = true
@@ -292,6 +233,7 @@ export async function createGame(renderer, input, sound, outfit) {
         const z = pos.z + Math.cos(heading + delta) * offset
         if (!occupied(x, z, 0.34)) {
           pos.set(x, 0, z)
+          sound.exit(car.kind)
           onFoot()
           return
         }
@@ -299,15 +241,16 @@ export async function createGame(renderer, input, sound, outfit) {
       toast('Move to an open spot to exit')
     } else if (nearby) {
       car = nearby
+      driveState = new Drivetrain(car.kind)
       pos.copy(car.root.position)
       yaw = heading = car.root.rotation.y
       hero.visible = false
-      seatDriver()
+      car.seatDriver(clothes.clone())
       speed = 0
       $('speed').hidden = false
       $('horn').hidden = $('brake').hidden = false
       $('sprint').hidden = true
-      sound.tone(88, 0.35, 0.21, 0, 'triangle', 142)
+      sound.enter(car.kind)
     }
     orbit = 0
     pitch = 0.18
@@ -319,7 +262,10 @@ export async function createGame(renderer, input, sound, outfit) {
       const [, , x, z, angle] = garage[i]
       v.root.position.set(x, 0, z)
       v.root.rotation.y = angle
+      v.roll(0)
     })
+    tyres.reset()
+    shake = cameraLift = 0
     pos.copy(start)
     heading = yaw = -0.18
     pitch = 0.14
@@ -336,6 +282,8 @@ export async function createGame(renderer, input, sound, outfit) {
   }
 
   function walk(dt, forward, right) {
+    const oldX = pos.x,
+      oldZ = pos.z
     const strength = Math.min(1, Math.hypot(forward, right))
     const sprint = input('ShiftLeft') || input('ShiftRight') || (strength > 0.93 && input('touch'))
     const pace = sprint ? 6.7 : 3.3
@@ -349,87 +297,77 @@ export async function createGame(renderer, input, sound, outfit) {
       if (!occupied(pos.x, z, 0.27)) pos.z = z
     }
     const old = phase
-    phase += speed * dt * (sprint ? 2.1 : 2.78)
-    if (Math.floor(phase / pi) !== Math.floor(old / pi)) sound.tone(123, 0.1, 0.079, 0, 'triangle', 40)
-    stride(clothes, phase, Math.min(1, speed * 0.21))
+    const moved = Math.hypot(pos.x - oldX, pos.z - oldZ)
+    phase += moved * (sprint ? 2.25 : 3.14)
+    if (Math.floor(phase / pi) !== Math.floor(old / pi))
+      sound.footsteps(
+        paved(pos.x, pos.z) || (Math.abs(pos.x) < 135 && Math.abs(pos.z - 20) < 130),
+        sprint ? 1 : 0.71,
+      )
+    stride(clothes, phase, Math.min(1, (moved / Math.max(dt, 0.0001)) * 0.19), time)
     hero.position.copy(pos)
     hero.rotation.y = heading
   }
 
   function motor(dt, forward, right) {
     const road = paved(pos.x, pos.z)
-    const limit = car.max * (road ? 1 : 0.46)
-    const braking = input('Space') || speed * forward < 0
-    if (braking && forward < 0 && speed > 0) reverseDelay = 0.23
-    reverseDelay -= dt
-    const aim = input('Space') || (forward < 0 && reverseDelay > 0) ? 0 : forward * (forward < 0 ? 6 : limit)
-    const accel = braking ? 22 : !forward ? 5 : road ? 8.8 : 6.6
-    speed += clamp(aim - speed, -accel * dt, accel * dt)
-    const turn = (right * clamp(speed / 4, -1, 1) * dt * 1.93) / (1 + Math.abs(speed) * 0.041)
-    if (clearVehicle(pos.x, pos.z, heading - turn)) heading -= turn
-    const x = pos.x - Math.sin(heading) * speed * dt
-    const z = pos.z - Math.cos(heading) * speed * dt
-    if (clearVehicle(x, z, heading)) pos.set(x, 0, z)
-    else {
-      if (Math.abs(speed) > 4) sound.tone(94, 0.32, 0.21, 0, 'triangle', 32)
-      speed *= -0.19
+    driveState.step(dt, forward, right, !!input('Space'), road, carrying)
+    const turn = driveState.spin * dt
+    if (clearVehicle(pos.x, pos.z, heading + turn)) heading += turn
+    const { speed: velocity, lateral } = driveState
+    const dx = (-Math.sin(heading) * velocity + Math.cos(heading) * lateral) * dt
+    const dz = (-Math.cos(heading) * velocity - Math.sin(heading) * lateral) * dt
+    const clearX = clearVehicle(pos.x + dx, pos.z, heading)
+    if (clearX) pos.x += dx
+    const clearZ = clearVehicle(pos.x, pos.z + dz, heading)
+    if (clearZ) pos.z += dz
+    const collisionSpeed = Math.hypot(clearX ? 0 : dx, clearZ ? 0 : dz) / Math.max(dt, 0.00001)
+    if (collisionSpeed > 0.24) {
+      if (collisionSpeed > 1.6 && hitCooldown <= 0) {
+        sound.impact(collisionSpeed)
+        hitCooldown = 0.46
+        shake = Math.min(1, collisionSpeed * 0.07)
+      }
+      driveState.impact(collisionSpeed > Math.abs(velocity) * 0.58 ? -0.14 : 0.91)
     }
-    car.roll(speed * dt, -right * 0.37)
+    speed = driveState.speed
+    car.roll(speed * dt, driveState.steer, driveState)
     car.root.position.copy(pos)
     car.root.rotation.y = heading
-    car.root.rotation.z = T.MathUtils.damp(car.root.rotation.z, -turn * 2.12, 6, dt)
     if (orbit < 0) yaw += angleDiff(heading, yaw) * (1 - Math.exp(-5.8 * dt))
-    $('speed').firstElementChild.textContent = Math.round(Math.abs(speed) * 3.6)
   }
 
   function bustle(dt) {
-    for (const v of vehicles) v.root.visible = distance(pos, v.root.position) < (compact ? 72 : 152)
-    for (const p of pedestrians) {
-      const here = p.group.position
-      if (Math.abs(here.z - p.base) > p.range) p.dir = here.z > p.base ? -1 : 1
-      const gap = distance(pos, here)
-      if (gap < 2 && (pos.z - here.z) * p.dir > 0) p.dir *= -1
-      here.z += p.dir * p.pace * dt
-      p.phase += p.pace * dt * 4.63
-      p.group.visible = gap < (compact ? 35 : 63)
-      if (p.group.visible) {
-        p.group.rotation.y = p.dir > 0 ? pi : 0
-        stride(p.model, p.phase, 0.42)
-      }
-    }
     hitCooldown -= dt
-    for (const a of traffic) {
-      const root = a.v.root
-      const fx = -Math.sin(root.rotation.y),
-        fz = -Math.cos(root.rotation.y)
-      const here = root.position
-      const dx = pos.x - here.x,
-        dz = pos.z - here.z
-      const gap = Math.hypot(dx, dz)
-      const ahead = fx * dx + fz * dz
-      const lateral = Math.abs(fx * dz - fz * dx)
-      const blocked = gap < 8 && lateral < (car ? 1.95 : 1.34) && ahead > 0
-      if (!blocked) {
-        a.progress = (a.progress + dt * a.speed) % a.length
-        if (root.visible) a.v.roll(dt * a.speed)
-      }
-      if (car && gap < 2.38 && lateral < 1.62 && Math.abs(speed) > 4 && hitCooldown <= 0) {
-        speed *= -0.26
-        hitCooldown = 1
-        sound.horn()
-      }
-      here.set(a.x + fx * a.progress, 0, a.z + fz * a.progress)
-      root.visible = distance(pos, here) < (compact ? 80 : 162)
-    }
+    shake *= Math.exp(-8 * dt)
+    life.update(dt, time, pos, car, speed)
+    tyres.step(dt, pos, heading, driveState, car && paved(pos.x, pos.z))
   }
 
   const projected = new T.Vector3()
-  function view() {
+  const obstructions = [...vehicles, ...life.traffic.map(({ v }) => v)]
+  let cameraLift = 0
+  function view(frameTime) {
     const height = car ? 1.41 : 1.21
-    let reach = car ? 6.38 + Math.abs(speed) * 0.037 : 3.58
-    const vertical = Math.sin(pitch)
-    const dx = Math.sin(yaw) * Math.cos(pitch),
-      dz = Math.cos(yaw) * Math.cos(pitch)
+    let reach = car ? 5.85 + car.extent * 0.82 + Math.abs(speed) * 0.037 : 3.58
+    const fx = Math.sin(yaw),
+      fz = Math.cos(yaw)
+    // Lift the boom above passing roofs instead of cutting through them.
+    let lift = 0
+    for (const v of obstructions) {
+      if (v === car || distance(pos, v.root.position) > reach + 3) continue
+      for (let d = 0.53; d <= reach; d += 0.19) {
+        if (intersects(v, pos.x + fx * d, pos.z + fz * d, 0.27)) {
+          lift = Math.max(lift, Math.atan2(v.height + 0.18 - height, d) - pitch)
+          break
+        }
+      }
+    }
+    cameraLift = Math.max(lift, cameraLift * Math.exp(-frameTime * 5))
+    const elevation = Math.min(1.05, pitch + cameraLift)
+    const vertical = Math.sin(elevation)
+    const dx = fx * Math.cos(elevation),
+      dz = fz * Math.cos(elevation)
     for (let d = 0.38; d < reach; d += 0.17) {
       if (world.solid(pos.x + d * dx, pos.z + d * dz, 0.16, height + vertical * d)) {
         reach = Math.max(0.28, d - 0.22)
@@ -437,7 +375,9 @@ export async function createGame(renderer, input, sound, outfit) {
       }
     }
     camera.position.set(pos.x + reach * dx, Math.max(0.29, height + reach * vertical), pos.z + reach * dz)
-    camera.lookAt(pos.x, height, pos.z)
+    camera.position.y += (driveState?.heave || 0) * 0.48 + shake * 0.093 * Math.sin(time * 89)
+    camera.lookAt(pos.x + shake * 0.078 * Math.sin(time * 76), height, pos.z)
+    camera.rotateZ((driveState?.roll || 0) * 0.14)
     camera.updateMatrixWorld()
     environment(camera, pos)
     const destination = pin || goal()
@@ -508,9 +448,11 @@ export async function createGame(renderer, input, sound, outfit) {
       bustle(dt)
     }
     world.update(time, pos)
-    sound.update(seconds, !!car, Math.abs(speed))
+    for (const v of vehicles) v.root.visible = distance(pos, v.root.position) < (compact ? 75 : 155)
+    if (car) $('speed').firstElementChild.textContent = Math.round(Math.abs(speed) * 3.6)
+    sound.update(pos, yaw, car, driveState, paved(pos.x, pos.z), life.traffic)
     hud()
-    view()
+    view(seconds)
     renderer.render(scene, camera)
   }
   reset()
@@ -526,7 +468,7 @@ export async function createGame(renderer, input, sound, outfit) {
     drawAtlas,
     setPin,
     horn: () => {
-      if (car) sound.horn()
+      if (car) sound.horn(car.kind)
     },
     hasPin: () => !!pin,
   }

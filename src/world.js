@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { gate } from './gate.js'
-import { Batch, clamp, pick, random, sides, pi } from './geometry.js'
+import { Batch, pick, random, sides, pi } from './geometry.js'
 
 export const streets = [-260, -130, -65, 0, 65, 130, 260]
 export const avenues = [-325, -215, -104, -42, 20, 82, 144, 260]
@@ -9,7 +9,7 @@ export const canal = -155
 export const extent = 360
 const ground = [-pi / 2]
 const stone = [0xc1a688, 0xcb9066, 0xb6836b, 0xefcd9f, 0xe9c9aa]
-const bunting = [0xf39c18, 0xdc3535, 0x168854, 0xf5df8d, 0x206696, 0xcd2579]
+const fabricColors = [0xf39c18, 0xdc3535, 0x168854, 0xf5df8d, 0x206696, 0xcd2579]
 
 export function district(x, z) {
   if (Math.abs(z + 121) < 10 && Math.abs(x) < 13) return 'Bab-e-Khyber'
@@ -55,7 +55,7 @@ export function createWorld(scene, t, compact) {
     return nearby?.some((o) => y < o.h && Math.abs(x - o.x) < o.w / 2 + r && Math.abs(z - o.z) < o.d / 2 + r)
   }
 
-  gate(scene, t, block)
+  gate(scene, block)
   // The long roads cross the river on five concrete bridges.
   const land = new Batch()
   const sand = new T.Color().setRGB(3.75, 2.8, 1.71)
@@ -119,7 +119,8 @@ export function createWorld(scene, t, compact) {
     for (let n = 0; n < 2; n++) {
       b.plane(t.neem, x, height / 2 - 0.11, z, height * (0.81 + n * 0.1), height, [0, yaw + (pi / 2) * n])
     }
-    b.plane(t.under, x, 0.013, z, height * 0.79, height * 0.68, ground)
+    b.cyl(0x604132, x, height * 0.13, z, 0.195, height * 0.26)
+    b.plane(t.under, x, 0.04, z, height * 0.79, height * 0.68, ground)
   }
 
   function house(b, x, z, w, d, h, facing, shop = false) {
@@ -151,6 +152,19 @@ export function createWorld(scene, t, compact) {
     const fx = x + (a * d) / 2,
       fz = z + (c * d) / 2
     if (shop) {
+      const wood = 0x63432c
+      const upper = h * 0.568
+      b.box(wood, fx + a * 0.31, upper, fz + c * 0.31, w * 0.72, 0.16, 0.65, [0, facing])
+      b.box(0x4e3627, fx + a * 0.44, h * 0.957, fz + c * 0.44, w * 0.74, 0.18, 0.89, [0, facing])
+      b.box(wood, fx + a * 0.61, upper + 0.81, fz + c * 0.61, w * 0.693, 0.081, 0.08, [0, facing])
+      for (let i = -7; i <= 7; i++) {
+        const offset = i * w * 0.048
+        const x = fx + c * offset + a * 0.61,
+          z = fz - a * offset + c * 0.61
+        if (i % 7 === 0) b.box(wood, x, upper + h * 0.194, z, 0.092, h * 0.395, 0.092)
+        else b.box(wood, x, upper + 0.42, z, 0.04, 0.77, 0.04)
+      }
+
       // Projecting shade cloth, wooden supports and a valance above the counter.
       const cloth = pick([0xe4b261, 0x953a29, 0x336d5c, 0xdcd0ae, 0xa95126])
       b.box(cloth, fx + a * 0.76, h * 0.299, fz + c * 0.76, w - 0.17, 0.08, 1.57, [0.145, facing])
@@ -165,11 +179,14 @@ export function createWorld(scene, t, compact) {
       b.box(tint, x, h + 0.91, z, w * 0.48, 1.81, d * 0.47)
       b.cyl(pick([0x46434a, 0x63859b, 0xc1b29a]), x, h + 2.36, z, 0.59, 1.17)
     }
-    if (random() < 0.14) {
-      b.cyl(0x797672, x, h + 2.06, z, 0.043, 4.13)
-      b.plane(t.flag, x + 1.16, h + 3.36, z, 2.33, 1.55)
+    if (random() < 0.18) {
+      // Rooftop antenna and a small angled satellite dish.
+      const post = x + width * 0.32
+      b.cyl(0x675f54, post, h + 0.74, z, 0.026, 1.45)
+      b.oval(0xd6cebb, post, h + 1.43, z, 0.45, 0.085, 0.45, [0.93, 0.52])
+      b.rod(0x585653, 0.022, [post, h + 1.24, z], [post + 0.27, h + 1.72, z + 0.42])
     }
-    b.plane(t.under, fx, 0.078, fz, w * 1.75, 4, ground)
+    b.plane(t.under, fx, 0.046, fz, w * 1.38, 3.6, [-pi / 2, facing])
   }
 
   function dome(b, x, z, bottom, radius) {
@@ -209,7 +226,7 @@ export function createWorld(scene, t, compact) {
   function stall(b, x, z) {
     block(x, z, 1.32, 2.7, 2.4)
     b.box(0x805131, x, 0.768, z, 1.32, 0.31, 2.69)
-    const awning = pick(bunting)
+    const awning = pick(fabricColors)
     for (const sign of sides) {
       b.box(0x593625, x, 0.392, z + sign * 1.05, 1.1, 0.78, 0.103)
       b.cyl(0x5f4627, x, 1.479, z + sign * 1.21, 0.038, 1.78)
@@ -289,12 +306,12 @@ export function createWorld(scene, t, compact) {
       }
     }
   }
-  for (const z of [-88, -61, -33, -12, 1, 34, 65, 123]) {
+  for (const z of [-33, 34]) {
     const point = (i) => [i * 0.8 - 8, 6.77 - Math.sin((pi * i) / 20) * 1.55, z + 0.13 * i]
     for (let i = 0; i < 20; i++) {
       street.rod(0x433124, 0.012, point(i), point(i + 1))
       const [x, y, pz] = point(i + 0.5)
-      street.box(pick(bunting), x, y - 0.267, pz, 0.4, 0.48, 0.014, [0.16 * random(), -0.16, 0.086])
+      street.box(pick(fabricColors), x, y - 0.267, pz, 0.4, 0.48, 0.014, [0.16 * random(), -0.16, 0.086])
     }
   }
   street.finish(scene)

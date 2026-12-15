@@ -18,7 +18,7 @@ async function bundle() {
     format: 'iife',
     target: 'es2020',
     minify: true,
-    loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+    loader: { '.webp': 'dataurl', '.mp3': 'binary', '.woff2': 'dataurl' },
   })
   const content = (ext) => result.outputFiles.find((f) => f.path.endsWith(ext)).text
   return (await read('src/index.html'))

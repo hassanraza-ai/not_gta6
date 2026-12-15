@@ -48,7 +48,7 @@ const up = new T.Vector3(0, 1, 0)
 export class Batch {
   parts = new Map()
   add(geometry, tint, x, y, z, w, h, d, angles, texture, uv) {
-    const material = materials.get(texture) || plain
+    const material = texture?.isMaterial ? texture : materials.get(texture) || plain
     if (!this.parts.has(material)) {
       this.parts.set(material, { vertices: [], normals: [], colors: [], uv: [], indices: [] })
     }
@@ -67,13 +67,14 @@ export class Batch {
       part.normals.push(vector.x, vector.y, vector.z)
       const light = attr.shade?.getX(i) ?? 1
       part.colors.push(color.r * light, color.g * light, color.b * light)
-      if (texture) {
+      if (material.map) {
         const u = attr.uv.getX(i),
           v = attr.uv.getY(i)
         part.uv.push(uv ? uv[0] + u * uv[2] : u, uv ? uv[1] + v * uv[3] : v)
       }
     }
-    for (const i of geometry.index.array) part.indices.push(start + i)
+    if (geometry.index) for (const i of geometry.index.array) part.indices.push(start + i)
+    else for (let i = 0; i < attr.position.count; i++) part.indices.push(start + i)
   }
   box(tint, x, y, z, w, h, d, angles) {
     this.add(cube, tint, x, y, z, w, h, d, angles)
@@ -115,7 +116,7 @@ export class Batch {
 }
 
 // Elliptical cross sections describe a garment or body part from hem to top.
-export function tailored(batch, shade, sections, x = 0, z = 0, folds = 0, texture) {
+export function tailored(batch, shade, sections, x = 0, z = 0, folds = 0, texture, tile = 0) {
   const geo = new T.BufferGeometry()
   const points = [],
     uv = [],
@@ -125,9 +126,14 @@ export function tailored(batch, shade, sections, x = 0, z = 0, folds = 0, textur
   sections.forEach(([y, width, depth, shift = 0], row) => {
     for (let i = 0; i <= count; i++) {
       const theta = (i / count) * pi * 2
-      const wrinkle = 1 + folds * Math.cos(8 * theta)
+      const wrinkle = 1 + folds * (Math.cos(8 * theta + y * 2) + 0.37 * Math.cos(13 * theta - y * 7))
       points.push(width * wrinkle * Math.sin(theta), y, shift + depth * wrinkle * Math.cos(theta))
-      uv.push((i / count) * 2, y * 3.9)
+      const height = (y - sections[0][0]) / (sections.at(-1)[0] - sections[0][0])
+      const around = 0.5 + 0.5 * Math.sin(theta)
+      uv.push(
+        (tile % 2) * 0.5 + 0.005 + around * 0.49,
+        tile < 2 ? 0.505 + 0.49 * height : 0.005 + 0.49 * height,
+      )
       const curved = 0.8 + 0.2 * Math.abs(Math.cos(theta))
       const crease = folds * (1 - Math.cos(8 * theta))
       shades.push((curved - crease) * (row === 0 ? 0.76 : 1))
