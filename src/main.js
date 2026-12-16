@@ -2,6 +2,7 @@ import { createGame, makeRenderer, portrait, read, save } from './game.js'
 import { outfits } from './people.js'
 import { Sound } from './audio.js'
 import { locationAt } from './map.js'
+import { setupAnalytics } from './analytics.js'
 
 const $ = (id) => document.getElementById(id)
 const icons = {
@@ -108,7 +109,7 @@ function panelOpen(section, title) {
     sound.enable(false)
     release()
   }
-  for (const id of ['controls', 'clothes', 'atlas']) $(id).hidden = section !== id
+  for (const id of ['controls', 'clothes', 'atlas', 'analytics']) $(id).hidden = section !== id
   panel.classList.toggle('chart', section === 'atlas')
   $('heading').textContent = title
   panel.showModal()
@@ -288,3 +289,4 @@ function animate(now) {
   requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate)
+setupAnalytics(() => panelOpen('analytics', 'Privacy & analytics'), close)

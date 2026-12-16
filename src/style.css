@@ -74,12 +74,13 @@ svg {
   touch-action: none;
 }
 #menu {
+  --cover: url('../assets/cover.webp');
   display: flex;
   align-items: center;
   background:
     linear-gradient(90deg, rgba(7, 16, 17, 0.87), rgba(10, 20, 18, 0.52) 29%, transparent 65%),
     linear-gradient(0deg, #070c0e82, transparent 28%),
-    url('../assets/cover.webp') center/cover;
+    var(--cover) center/cover;
 }
 #mainMenu {
   margin-left: 8.3vw;
@@ -176,9 +177,36 @@ h1 {
 #corner {
   position: absolute;
   display: flex;
+  align-items: center;
   gap: 12px;
   bottom: var(--pad);
   right: var(--pad);
+}
+#privacy {
+  padding: 0 14px;
+  font-size: 13px;
+  height: 38px;
+  background: #0f1919db;
+  border: 1px solid #fff5;
+  border-radius: 20px;
+}
+#analytics {
+  font-size: 15px;
+}
+#analytics a,
+#analyticsState {
+  color: var(--gold);
+}
+#analytics button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid #fff5;
+  border-radius: 6px;
+}
+#analytics button:hover,
+#privacy:hover {
+  background: #354440;
 }
 .round {
   border-radius: 50%;
@@ -472,7 +500,7 @@ kbd {
   #menu {
     background-position: 78% center;
     background-image:
-      linear-gradient(0deg, #061312f2 0%, #0b171574 48%, #0001 75%), url('../assets/cover.webp');
+      linear-gradient(0deg, #061312f2 0%, #0b171574 48%, #0001 75%), var(--cover);
     align-items: flex-end;
   }
   #mainMenu {

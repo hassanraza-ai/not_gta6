@@ -6,9 +6,7 @@
     <meta name="theme-color" content="#112623" />
     <link rel="icon" href="data:," />
     <title>Raahi • Khyber Pakhtunkhwa</title>
-    <style>
-      /* styles */
-    </style>
+    <!-- styles -->
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -53,12 +51,13 @@
         </div>
       </div>
       <div id="corner">
+        <button id="privacy" aria-haspopup="dialog" hidden>Privacy &amp; analytics</button>
         <button id="sound" class="round" aria-label="Mute sound" data-icon="sound"></button>
         <button id="fullscreen" class="round" aria-label="Fullscreen" data-icon="expand"></button>
       </div>
       <div id="status" role="status" hidden></div>
     </section>
-    <dialog id="panel">
+    <dialog id="panel" aria-labelledby="heading">
       <header>
         <h2 id="heading"></h2>
         <button id="close" class="round" aria-label="Close" data-icon="close"></button>
@@ -86,6 +85,28 @@
         <p class="touchHelp">
           Use the left stick to move. Drag the scene to look around. Tap the on-screen buttons to interact.
         </p>
+      </div>
+      <div id="analytics" hidden>
+        <strong id="analyticsState" role="status"></strong>
+        <p>
+          Google Analytics counts visits and uses analytics cookies where enabled. Google receives the page
+          path, device information and IP address. Advertising features are off.
+        </p>
+        <p>
+          Microsoft Clarity records masked interactions, including clicks and scrolling, for heatmaps and
+          session replays.
+        </p>
+        <p id="analyticsNote">
+          Your choice applies across these GitHub Pages sites in this browser. Turning analytics off stops
+          future measurement and clears analytics cookies. Your saved game stays on this device.
+        </p>
+        <p>
+          <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">Google privacy</a>
+          ·
+          <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noreferrer">Microsoft privacy</a>
+        </p>
+        <button id="analyticsToggle"></button>
+        <button id="analyticsCookies" hidden>Allow analytics cookies</button>
       </div>
       <div id="clothes">
         <div id="looks"></div>

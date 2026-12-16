@@ -39,9 +39,15 @@ node --test
 npm run build
 ```
 
-Send **dist/index.html** to players as a single file or serve the contents of **dist** on a static host. For development, run `npm run dev` and visit [localhost](http://127.0.0.1:5173/). Reload the page to rebuild after edits.
+Send **dist/index.html** to players as a single file. For GitHub Pages, publish the contents of **dist/pages/** at the root of the `gh-pages` branch alongside `.nojekyll`. For development, run `npm run dev` and visit [localhost](http://127.0.0.1:5173/). Reload the page to rebuild after edits.
 
 The game uses Three.js, DM Sans and Barlow Condensed. The build embeds their license notices. The cover, character textures and environment textures were created with image generation. JavaScript builds and animates the 3D models and mixes the audio using Web Audio.
+
+## Privacy and analytics
+
+The hosted game uses the same Google Analytics and Microsoft Clarity projects as the other sites on `hassanraza-ai.github.io`. Google Analytics reports visits under `/not_gta6/` with regional cookie defaults and advertising disabled. Clarity records masked page interactions with cookie storage disabled. Links with a query or fragment skip Clarity.
+
+Open **Privacy & analytics** in the main or pause menu to change the shared measurement preference. Turning analytics off clears analytics cookies and leaves your game progress intact. Do Not Track and Global Privacy Control keep measurement off. Downloads, local builds, embeds and other domains run without analytics.
 
 ## Audio credits
 
